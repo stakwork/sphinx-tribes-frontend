@@ -1,42 +1,43 @@
-describe('Alice tries to create a bounty on the user profile page and view them', () => {
-  it('Create view bounties user profile page', () => {
-    let activeUser = 'alice';
-    cy.login(activeUser);
-    cy.wait(1000);
+import { faker } from '@faker-js/faker';
+import { UserProfilePage } from '../pages/userProfilePage';
+import { BountyPage } from '../pages/bountyPage';
+import { LoginPage } from '../pages/loginPage';
 
-    cy.contains(activeUser).click();
-    cy.wait(1000);
+describe('Profile Create Bounties', () => {
+  let userProfilePage: UserProfilePage;
+  let bountyPage: BountyPage;
+  let loginPage: LoginPage;
 
-    for (let i = 1; i <= 2; i++) {
-      cy.create_bounty(
-        {
-          title: `Bounty Title ${i}`,
-          category: 'Web development',
-          coding_language: ['Typescript'],
-          description: 'Lorem Ipsum Dolor',
-          amount: '10000',
-          deliverables: 'We are good to go man',
-          tribe: '',
-          estimate_session_length: '3 hours',
-          estimate_completion_date: '09/09/2024'
-        },
-        'testId'
-      );
-    }
+  before(() => {
+    userProfilePage = new UserProfilePage();
+    bountyPage = new BountyPage();
+    loginPage = new LoginPage();
+    loginPage.login();
+  });
 
-    cy.wait(2000);
+  it('should create a bounty and show pending state', () => {
+    const bountyTitle = faker.lorem.words(3);
+    const bountyDescription = faker.lorem.paragraph();
+    const bountyAmount = faker.datatype.number({ min: 1000, max: 10000 });
 
-    cy.contains(`Open`).click();
-    cy.wait(2000);
+    // Navigate to profile page
+    userProfilePage.visit();
 
-    for (let i = 1; i <= 2; i++) {
-      cy.contains(`Bounty Title ${i}`);
-    }
-    cy.wait(2000);
+    // Click on create bounty button
+    userProfilePage.clickCreateBountyButton();
 
-    // click outside the modal
-    cy.get('body').click(0, 0);
+    // Fill bounty form
+    userProfilePage.fillBountyTitle(bountyTitle);
+    userProfilePage.fillBountyDescription(bountyDescription);
+    userProfilePage.fillBountyAmount(bountyAmount);
 
-    cy.logout(activeUser);
+    // Submit bounty
+    userProfilePage.submitBounty();
+
+    // Verify pending state is shown
+    bountyPage.verifyPendingState();
+
+    // Verify bounty appears in created bounties list
+    userProfilePage.verifyBountyInList(bountyTitle);
   });
 });
