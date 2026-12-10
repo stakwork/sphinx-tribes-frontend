@@ -1,98 +1,140 @@
-describe('Alice tries to create 6 bounties and then assert filtered bounties', () => {
-  it('Create 6 bounties and assert filtered bounties', () => {
-    let activeUser = 'bob';
-    cy.login(activeUser);
-    cy.wait(2000);
+describe('Bounty Filtering', () => {
+  const workspaceName = 'TestWorkspaceForFiltering';
 
-    const assignees = ['carol', 'carol', 'carol', 'carol', '', ''];
-    const languages = ['Typescript', 'Lightning', 'PHP', 'Typescript', 'PHP', 'Typescript'];
+  const workspace: Cypress.Workspace = {
+    loggedInAs: 'alice',
+    name: workspaceName,
+    description: 'A workspace for testing filters.',
+    website: 'https://example.com',
+    github: 'https://github.com/example'
+  };
 
-    cy.intercept({
-      method: 'GET',
-      url: 'http://localhost:13000/gobounties/all*'
-    }).as('bountyFilter');
+  const bounty1: Cypress.Bounty = {
+    workspace: workspaceName,
+    title: 'Bounty with TypeScript',
+    category: 'Web development',
+    coding_language: ['Typescript'],
+    description: 'This bounty requires TypeScript',
+    amount: '100',
+    tribe: 'Test Tribe',
+    estimate_session_length: '2 hours',
+    estimate_completion_date: '09/10/2024',
+    deliverables: 'TypeScript code',
+    assign: ''
+  };
 
-    for (let i = 0; i < 6; i++) {
-      cy.create_bounty({
-        title: `Filter Bounty Title ${i}`,
-        category: 'Web development',
-        coding_language: [languages[i]],
-        description: 'Lorem Ipsum Dolor',
-        amount: '10000',
-        assign: assignees[i],
-        deliverables: 'We are good to go man',
-        tribe: '',
-        estimate_session_length: '3 hours',
-        estimate_completion_date: '09/09/2024'
-      });
-      cy.wait(1000);
+  const bounty2: Cypress.Bounty = {
+    workspace: workspaceName,
+    title: 'Bounty with JavaScript',
+    category: 'Web development',
+    coding_language: ['Javascript'],
+    description: 'This bounty requires JavaScript',
+    amount: '150',
+    tribe: 'Test Tribe',
+    estimate_session_length: '3 hours',
+    estimate_completion_date: '09/11/2024',
+    deliverables: 'JavaScript code',
+    assign: ''
+  };
 
-      if (i > 2) {
-        if (i === 3) {
-          // Unchecked the Open Filter and Checked the Assigned Filter
-          cy.contains('Filter').click();
-          cy.contains('label', 'Open').click();
-          cy.contains('label', 'Assigned').click();
-          cy.wait(1000);
+  const bounty3: Cypress.Bounty = {
+    workspace: workspaceName,
+    title: 'Bounty with Python',
+    category: 'Web development',
+    coding_language: ['Python'],
+    description: 'This bounty requires Python',
+    amount: '200',
+    tribe: 'Test Tribe',
+    estimate_session_length: '4 hours',
+    estimate_completion_date: '09/12/2024',
+    deliverables: 'Python code',
+    assign: ''
+  };
 
-          cy.contains(`Filter Bounty Title ${i}`).click();
-          cy.wait(1000);
+  beforeEach(() => {
+    cy.login(workspace.loggedInAs);
+    cy.wait(1000);
+    cy.create_workspace(workspace);
+    cy.wait(1000);
+    
+    // Create bounties with different skills
+    cy.create_bounty(bounty1);
+    cy.wait(1000);
+    cy.create_bounty(bounty2);
+    cy.wait(1000);
+    cy.create_bounty(bounty3);
+    cy.wait(1000);
+  });
 
-          cy.contains('Mark as Paid').click();
-          cy.wait(1000);
-
-          cy.contains('Next').click();
-          cy.wait(1000);
-
-          cy.contains('Skip and Mark Paid').click();
-          cy.wait(1000);
-
-          cy.get('body').click(0, 0);
-        }
-      }
-    }
-
-    cy.logout(activeUser);
+  it('should filter bounties by skill', () => {
+    // Navigate to workspace bounties page
+    cy.contains(workspaceName).click();
+    cy.wait(1000);
+    cy.get('a[href*="/workspace/bounties"]').then(($link) => {
+      cy.wrap($link).invoke('removeAttr', 'target').click();
+    });
     cy.wait(1000);
 
-    // check open filter
-    cy.contains('Filter').click();
-    cy.contains('label', 'Assigned').click();
-    cy.contains('label', 'Open').click();
+    // Verify all bounties are shown initially
+    cy.contains(bounty1.title).should('exist');
+    cy.contains(bounty2.title).should('exist');
+    cy.contains(bounty3.title).should('exist');
+
+    // Filter by TypeScript
+    cy.contains('Skill').click();
     cy.wait(1000);
-    // close filter
-    cy.get('body').click(0, 0);
-
-    cy.wait('@bountyFilter');
-
-    // assigned bounties should not exists
-    cy.contains(`Filter Bounty Title 0`).should('not.exist');
-    cy.contains(`Filter Bounty Title 1`).should('not.exist');
-
+    cy.contains('Typescript').click();
     cy.wait(1000);
 
-    cy.contains('Filter').click();
-    cy.contains('label', 'Typescript').click();
-    cy.contains('Filter').click();
+    // Verify only TypeScript bounty is shown
+    cy.contains(bounty1.title).should('exist');
+    cy.contains(bounty2.title).should('not.exist');
+    cy.contains(bounty3.title).should('not.exist');
 
-    // close filter
-    cy.get('body').click(0, 0);
-    cy.wait('@bountyFilter');
-
-    cy.contains(`Filter Bounty Title 5`).should('exist');
+    // Clear filter
+    cy.contains('Skill').click();
+    cy.wait(1000);
+    cy.contains('Clear').click();
     cy.wait(1000);
 
-    cy.contains('Filter').click();
-    // uncheck
-    cy.contains('label', 'Open').click();
-    cy.contains('label', 'Typescript').click();
+    // Verify all bounties are shown again
+    cy.contains(bounty1.title).should('exist');
+    cy.contains(bounty2.title).should('exist');
+    cy.contains(bounty3.title).should('exist');
+
+    // Filter by JavaScript
+    cy.contains('Skill').click();
+    cy.wait(1000);
+    cy.contains('Javascript').click();
     cy.wait(1000);
 
-    // check
-    cy.contains('label', 'Assigned').click();
-    cy.contains('label', 'Lightning').click();
-    cy.wait('@bountyFilter');
+    // Verify only JavaScript bounty is shown
+    cy.contains(bounty1.title).should('not.exist');
+    cy.contains(bounty2.title).should('exist');
+    cy.contains(bounty3.title).should('not.exist');
 
-    cy.contains(`Filter Bounty Title 1`).should('exist');
+    // Clear filter
+    cy.contains('Skill').click();
+    cy.wait(1000);
+    cy.contains('Clear').click();
+    cy.wait(1000);
+
+    // Verify all bounties are shown again
+    cy.contains(bounty1.title).should('exist');
+    cy.contains(bounty2.title).should('exist');
+    cy.contains(bounty3.title).should('exist');
+
+    // Filter by Python
+    cy.contains('Skill').click();
+    cy.wait(1000);
+    cy.contains('Python').click();
+    cy.wait(1000);
+
+    // Verify only Python bounty is shown
+    cy.contains(bounty1.title).should('not.exist');
+    cy.contains(bounty2.title).should('not.exist');
+    cy.contains(bounty3.title).should('exist');
+
+    cy.logout(workspace.loggedInAs);
   });
 });
